@@ -1,11 +1,11 @@
 {
   "schema": 1,
-  "version": "r741910c0",
+  "version": "r77ea3aff",
   "assetVersion": "30c55bdd2c",
   "files": {
     "heavy/shell.js": {
-      "sha256": "741910c0422480874df663b6e0ba0e5683725e41c62fb974583b3b17e3aef3b6",
-      "bytes": 3732222
+      "sha256": "77ea3aff9167ae39d11063f0bdad9c73db0e548a5806226e8d3b257fee1fa41d",
+      "bytes": 3757319
     },
     "data/pool-crisis.json": {
       "sha256": "6faa350bf338407dfa242ed1a48b60875c415f7a0306287e1a02281af736559a",
@@ -16,12 +16,12 @@
       "bytes": 281919
     },
     "yard/pages.json": {
-      "sha256": "a611ac751a2c288a7878a47ae40e6e01613bd345702cca33dda55fdf53f24231",
-      "bytes": 18762071
+      "sha256": "b66c7fad64748c58d49c4798a3ac531ebc4d0aeb922c98151877581c20b4cda8",
+      "bytes": 19447737
     },
     "light/shell.js": {
-      "sha256": "61bc355937c69dfeffbdcce57bfc1836a255a1a6a9ad15d1e906408051fbd70a",
-      "bytes": 3523541,
+      "sha256": "046865d9197572179cca9cd93db1bbf386c499f06e225f014c64d4f21fe240c8",
+      "bytes": 3548638,
       "cardPart": 5,
       "minCardPart": 5,
       "api": 1
