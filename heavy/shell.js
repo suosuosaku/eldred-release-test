@@ -2992,6 +2992,102 @@ function create(options={}){
       portable:!!(raw&&current.oldYard),legacyProblem:importWarning||legacyProblem
     };
   }
+
+  let keptBag=null;
+  function dismissHomes(){keptBag=null;}
+  function packReady(){
+    assertIdentity();
+    need(store&&!memoryOnly&&!problem&&input(key)===raw,'conflict','小院有了变化，先读档吧。');
+    assertIdentity();
+  }
+  function readParcel(text){
+    need(typeof text==='string'&&text.length<=4000000,'bundle','这份行囊太大了。');
+    return JSON.parse(text.replace(/^\ufeff/,''),(k,v)=>{
+      need(!['__proto__','prototype','constructor'].includes(k)&&(typeof v!=='number'||Number.isFinite(v)),'bundle','这份行囊有缺页。');
+      return v;
+    });
+  }
+  function bagMark(world,list){
+    const text=JSON.stringify([1,world,list]);let check=2166136261;
+    for(let i=0;i<text.length;i++)check=Math.imul(check^text.charCodeAt(i),16777619);
+    return text.length+'-'+(check>>>0).toString(36);
+  }
+  function unzipBag(text){
+    const pack=readParcel(text),bad='这份行囊不完整，请重新选。';
+    need(object(pack)&&pack.小院行囊===1,'bundle',pack?.v?'这是旧版副本，请选「读取旧档」。':'请选择小院备份。');
+    const {世界,院落}=pack;
+    need(世界===identity[0],'world','请在相同的世界接回小院。');
+    need(Array.isArray(院落)&&院落.length>0&&院落.length<=7&&pack.校验===bagMark(世界,院落),'bundle',bad);
+    const ids=new Set();
+    for(const a of 院落){
+      need(object(a)&&!own(a,'key')&&!own(a,'homes')&&typeof a.homeId==='string'&&own(titleOf,a.homeId)&&!ids.has(a.homeId),'bundle',bad);
+      ids.add(a.homeId);a.key=key;
+      need(validSafe(a,key)&&typeof a.town.name==='string'&&clean(a.town.name,10)===a.town.name&&(!a.oldYard||object(a.oldYard))&&a.receipts.every(keyOf),'bundle',bad);
+    }
+    return 院落;
+  }
+  function backupHomes(){
+    packReady();
+    need(raw!==null,'bundle','先保存小院。');
+    const saved=readParcel(raw);
+    const list=[saved,...saved.homes||[]].map(a=>{
+      delete a.key;delete a.homes;a.homeId=a.homeId||'main';return a;
+    });
+    const world=identity[0];
+    const text=JSON.stringify({小院行囊:1,世界:world,院落:list,校验:bagMark(world,list)});
+    unzipBag(text);packReady();return text;
+  }
+  function joinBag(text,now){
+    const incoming=unzipBag(text),saved=raw===null?null:readParcel(raw);
+    const keep=saved?[saved,...saved.homes||[]]:[];
+    if(saved){delete saved.homes;saved.homeId=saved.homeId||'main';}
+    const older=listed();packReady();
+    const used=new Set(keep.map(a=>a.homeId)),nextIds=new Set(incoming.map(a=>a.homeId));
+    const room='这里放不下整份行囊，换一段空白旅途吧。';
+    need(keep.length+incoming.length<=7,'full',room);
+    for(const id of Object.keys(titleOf)){
+      if(id==='carry'?!!pickedFile:!!older[id])used.add(id);
+    }
+    for(const a of incoming){
+      need(!keep.some(b=>b.born===a.born&&(a.homeId===b.homeId||b.homeId==='carry'||a.homeId==='carry')),'same','这座小院已经在这里了。');
+      if(used.has(a.homeId)){
+        need(!used.has('carry')&&!nextIds.has('carry'),'full',room);
+        a.homeId='carry';
+      }
+      used.add(a.homeId);
+      const sample=clone(a),when=Math.max(now,sample.lastAt),day={d:sample.day.d,month:sample.month};
+      seasonSync(sample,initOptions(),when);tick(sample,when,day);
+      need(validSafe(sample,key),'bundle','这份行囊有缺页。');
+      snapshot(sample,when,{fair:tradingData(sample,when)},recognised(o.encounters));
+      yardMirror(sample);
+    }
+    const rows=incoming.map(a=>({...yardListSummary(a,a.homeId,titleOf[a.homeId]),away:!!a.caravan}));
+    const [dst,...others]=incoming,at=Math.max(now,dst.lastAt),ownDay={d:dst.day.d,month:dst.month};
+    seasonSync(dst,initOptions(),at);tick(dst,at,ownDay);
+    dst.homes=others.concat(keep);dst.rev=current.rev;
+    need(validSafe(dst,key),'bundle','没能接回全部小院。');
+    return {dst,rows,remain:keep.length};
+  }
+  function previewHomes(text){
+    dismissHomes();
+    try{
+      packReady();const {rows,remain}=joinBag(text,Math.max(clock(),current.lastAt));packReady();
+      const ticket=Object.freeze({});
+      keptBag={text,ticket,raw,choice:JSON.stringify(rows)};
+      const result=output(true,'preview','请核对院名和钱数。',{rows,remain});
+      result.data.ticket=ticket;return result;
+    }catch(e){return output(false,e.farm?e.code:'bundle',e.farm?e.message:'没能读全这份行囊。');}
+  }
+  function receiveBag(p,now){
+    const mark=keptBag;dismissHomes();packReady();
+    const again='请重新选一次行囊。';
+    need(mark&&mark.ticket===p.ticket&&mark.raw===raw,'expired',again);
+    const {dst,rows}=joinBag(mark.text,now);
+    need(JSON.stringify(rows)===mark.choice,'conflict',again);
+    packReady();
+    return dst;
+  }
+
   function handBack(){
     assertIdentity();
     need(!problem&&raw!==null&&input(key)===raw,'conflict','先读回最新的小院。');
@@ -3002,7 +3098,7 @@ function create(options={}){
     try{
       assertIdentity();need(!problem&&input(key)===raw,'conflict','先读回最新的小院。');
       need(![current,...current.homes||[]].some(s=>s.homeId==='carry'),'legacy','随身存档已经接回。');
-      const now=clock(),s=legacyState(checkYardInput(text),key,now);
+      const now=clock(),data=checkYardInput(text);need(!data?.小院行囊,'bundle','这是整份行囊，请选「接回备份」。');const s=legacyState(data,key,now);
       need(validState(s,key),'legacy','这份存档需要核对。');
       pickedFile=text;readHomes(now);assertIdentity();
       need(candidates.some(c=>c.id==='carry'),'legacy','这份存档已经在列表里。');
@@ -3046,7 +3142,7 @@ function create(options={}){
     need(typeof str==='string','read','账本暂时打不开，稍后再试。');return str;
   }
   function read(){
-    problem='';legacy='';legacyProblem='';raw=null;booked=null;candidates=[];importWarning='';
+    dismissHomes();problem='';legacy='';legacyProblem='';raw=null;booked=null;candidates=[];importWarning='';
     let now=0;current=fresh(key,now);
     try{
       need(store||memoryOnly,'storage','收账和存账都准备好了才好开张。');
@@ -3139,7 +3235,9 @@ function create(options={}){
       need(p.rev===undefined||p.rev===current.rev,'conflict','账本又翻了一页，看看最新一笔吧。');
       const now=Math.max(clock(),current.lastAt);
       let next=clone(current),res;
-      if(type==='import'||type==='switchYard'){
+      if(type==='restoreHomes'){
+        next=receiveBag(p,now);res=reply('回到了'+next.name+'。');
+      }else if(type==='import'||type==='switchYard'){
         next=moveHome(type,p,now);
         res=reply(type==='import'?'接回了'+next.name+'。':'回到了'+next.name+'。');
       }else{
@@ -3151,13 +3249,14 @@ function create(options={}){
         next.receipts.push(p.requestId);if(next.receipts.length>96)next.receipts.shift();
       }
       next.rev++;next.lastAt=Math.max(next.lastAt,now);
-      commit(next);
+      commit(next);dismissHomes();
+      if(type==='restoreHomes')readHomes(next.lastAt);
       return {...output(true,'ok',res.message,res.data),action:type};
     }catch(err){
       const msg=err.farm?err.message:'这笔账没能记下，先保留原样。';
       const data=type==='finishGame'?gameMessage('这局还没结好',[msg]):{};
       return output(false,err.farm?err.code:'failed',msg,data);
-    }finally{writing.delete(key);}
+    }finally{if(type==='restoreHomes')dismissHomes();writing.delete(key);}
   }
   function reload(){
     if(!closed&&!writing.has(key)){
@@ -3205,7 +3304,7 @@ function tradingData(s,now){
       return empty(current,obj,x,y,skip);
     }catch{return false;}
   }
-  return {key,view,act,shipping,tradePreview,canPlace,reload,handBack,chooseFile,river,destroy(){activeLine?.close();activeLine=null;closed=true;}};
+  return {key,view,act,shipping,tradePreview,canPlace,reload,handBack,chooseFile,backupHomes,previewHomes,dismissHomes,river,destroy(){dismissHomes();activeLine?.close();activeLine=null;closed=true;}};
 }
 global.EldredFarm=Object.freeze({create});
 })(window);
