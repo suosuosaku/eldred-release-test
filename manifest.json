@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "version": "r7925d461",
+  "version": "r1f75e815",
   "assetVersion": "30c55bdd2c",
   "files": {
     "heavy/shell.js": {
@@ -16,8 +16,8 @@
       "bytes": 281919
     },
     "yard/pages.json": {
-      "sha256": "8f6fbefdb8d4e22a1cb44e2b8a635639237cd305e686f34f4a3e35bd6b29a4c3",
-      "bytes": 19466487
+      "sha256": "1f75e81551ddd5b258844cb8dc366126f9bde71ee0bd8d3c483923ddde780bee",
+      "bytes": 19472853
     },
     "light/shell.js": {
       "sha256": "c9125248fc6ec55d9eda8ee752cb52e9f82d6901ca52721bf8d3670c613b231e",
